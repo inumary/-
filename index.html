@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>출결 정리 도우미</title>
+<meta name="claude:search" content="초등학교 담임 교사가 한 달치 출결(결석, 지각, 조퇴, 결과)을 학생별로 기록하고 나이스 입력 순서대로 정리해 복사하는 도구입니다. 자료는 이 기기의 브라우저에만 저장됩니다. 출석부 정리 도구와 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--sub:#5d6677;--bd:#d9dde5;--pri:#2b6fe8;--pri-tx:#fff;--danger:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--card:#1e222b;--tx:#e8ebf1;--sub:#a0a8b8;--bd:#363c49;--pri:#5b92f5;--pri-tx:#0b1020;--danger:#ff7b6b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14171d;--card:#1e222b;--tx:#e8ebf1;--sub:#a0a8b8;--bd:#363c49;--pri:#5b92f5;--pri-tx:#0b1020;--danger:#ff7b6b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--sub);font-size:13px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+label{display:block;font-size:13px;color:var(--sub);margin:8px 0 3px}
+input,select,textarea,button{font:inherit;color:var(--tx)}
+input,select,textarea{width:100%;padding:8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg)}
+textarea{min-height:90px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opts label{display:inline-flex;align-items:center;gap:5px;margin:0;padding:6px 10px;border:1px solid var(--bd);border-radius:20px;color:var(--tx);cursor:pointer;background:var(--bg)}
+.opts input{width:auto;margin:0}
+.opts label:has(input:checked){border-color:var(--pri);background:var(--pri);color:var(--pri-tx)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{padding:4px 10px;border:1px dashed var(--bd);border-radius:14px;background:none;cursor:pointer;font-size:13px}
+button.p{background:var(--pri);color:var(--pri-tx);border:0;border-radius:6px;padding:9px 14px;cursor:pointer}
+button.s{background:none;border:1px solid var(--bd);border-radius:6px;padding:8px 12px;cursor:pointer}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}
+td.r{white-space:normal}
+.del{color:var(--danger);background:none;border:0;cursor:pointer}
+.msg{color:var(--pri);font-size:13px;min-height:18px}
+summary{cursor:pointer;font-size:16px;padding:2px 0}
+.hbox{border:1px solid var(--bd);border-radius:10px;padding:12px;background:var(--bg)}
+.big{font-size:18px;font-weight:700}
+.pick{font-size:20px;font-weight:700;color:var(--pri);margin:6px 0}
+.hint{font-size:12px;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<h1>출결 정리 도우미</h1>
+<p class="sub">한 달치 출결을 모아 두었다가 나이스 입력 순서대로 복사해 쓰는 도구입니다. 입력한 자료는 이 기기의 브라우저에만 저장되고, 어디로도 전송되지 않습니다. 창을 닫았다가 다시 열어도 그대로 남아 있습니다.</p>
+<p class="hint" id="sv"></p>
+
+<section class="card">
+<details id="rd">
+<summary><b>1. 학생 명단</b> <span class="hint" id="rsum"></span></summary>
+<label for="roster">번호 순서대로 한 줄에 한 명씩 적어 주세요.</label>
+<textarea id="roster" placeholder="한 줄에 한 명씩"></textarea>
+<div class="bar"><button class="p" id="saveRoster">명단 저장</button><span class="hint">※ 번호는 줄 순서로 정해져요. 이미 기록이 있으면 순서를 바꾸지 말고 맨 아래에만 추가해 주세요.</span></div>
+<label>전학 등으로 빠지는 학생은 줄을 지우지 말고 아래에서 눌러 제외해 주세요. 그 번호만 건너뛰고 다음 학생 번호는 그대로예요.</label>
+<div class="chips" id="rl"></div>
+</details>
+</section>
+
+<section class="card">
+<h2>2. 출결 기록하기</h2>
+<div class="row">
+<div><label for="stu">학생</label><select id="stu"></select></div>
+<div><label for="dt">날짜</label><input type="date" id="dt"></div>
+</div>
+<div id="endwrap"><label for="dt2">연속 결석이면 마지막 날짜 (주말은 자동 제외, 공휴일은 표에서 직접 삭제)</label><input type="date" id="dt2"></div>
+<label>구분</label>
+<div class="opts" id="kinds"></div>
+<label>종류</label>
+<div class="opts" id="cats"></div>
+<div id="perwrap" style="display:none"><label>교실에 없었던 시간 (나이스에 / 표시할 칸)</label>
+<div class="opts" id="pers"></div></div>
+<label for="why">사유</label>
+<input id="why" placeholder="직접 쓰거나 아래 예시를 눌러 주세요">
+<div class="chips" id="chips"></div>
+<div class="bar"><button class="p" id="add">기록 추가</button><span class="msg" id="m1"></span></div>
+</section>
+
+<section class="card">
+<h2>3. 한 달 모아 보기</h2>
+<div class="bar"><input type="month" id="mon" style="width:auto"><span class="hint" id="cnt"></span><button class="s" id="delsel">선택한 기록 삭제</button></div>
+<div class="tw"><table><thead><tr><th><input type="checkbox" id="selall" title="전체 선택"></th><th>날짜</th><th>번호</th><th>이름</th><th>구분</th><th>종류</th><th>/ 표시 시간</th><th>사유</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
+</section>
+
+<section class="card">
+<h2>4. 나이스 자동 입력용 데이터</h2>
+<p class="hint" style="margin-top:0">선택한 달의 기록을 복사해서 나이스 입력 도우미(크롬 확장 프로그램)에 붙여넣으세요. 이름은 빠지고 번호만 들어갑니다.</p>
+<div class="bar">
+<button class="p" id="cpAuto">자동 입력용 데이터 복사</button>
+<span class="msg" id="m2"></span>
+</div>
+</section>
+
+<section class="card">
+<h2>5. 백업</h2>
+<p class="hint" style="margin-top:0">브라우저 기록을 지우면 자료가 사라질 수 있어요. 백업 글자를 복사해 메모장 등에 보관해 두세요.</p>
+<div class="bar"><button class="s" id="bk">백업 만들기</button><button class="s" id="rs">아래 백업으로 복원</button><span class="msg" id="m3"></span></div>
+<textarea id="bkbox" placeholder="백업 글자가 여기에 나타납니다. 복원할 때는 여기에 붙여넣으세요."></textarea>
+</section>
+</main>
+<script>
+var KINDS=["결석","지각","조퇴","결과"],CATS=["질병","미인정","기타","출석인정"];
+var SYM={"결석":["♡","♥","▲","△"],"지각":["#","X","≠","◁"],"조퇴":["@","◎","∽","▷"],"결과":["☆","◇","=","▽"]};
+var WHY=["학교장허가체험학습","감기","두통","발열","인후통","병원방문"];
+var PERIODS=["조회","1","2","3","4","종례"];
+function pn(p){return p.length===1?p+"교시":p}
+function ptxt(r){return(r.p&&r.p.length)?r.p.map(pn).join(", "):""}
+function showPer(){$("perwrap").style.display=val("k")==="결석"?"none":"";$("endwrap").style.display=val("k")==="결석"?"":"none"}
+function dates(d){var e=$("dt2").value;if(val("k")!=="결석"||!e||e<=d)return[d];var out=[],a=d.split("-"),b=e.split("-"),t=new Date(+a[0],+a[1]-1,+a[2]),te=new Date(+b[0],+b[1]-1,+b[2]);for(;t<=te&&out.length<62;t.setDate(t.getDate()+1)){var w=t.getDay();if(w>0&&w<6)out.push(t.getFullYear()+"-"+p2(t.getMonth()+1)+"-"+p2(t.getDate()))}return out.length?out:[d]}
+function periods(){return val("k")==="결석"?[]:[].slice.call(document.querySelectorAll("#pers input:checked")).map(function(x){return x.value})}
+var KEY="att_v1",S={roster:[],records:[]},$=function(i){return document.getElementById(i)};
+function load(){try{var v=localStorage.getItem(KEY);if(v){var o=JSON.parse(v);if(o&&o.roster&&o.records)S=o}}catch(e){}}
+function save(){var ok=false;try{var j=JSON.stringify(S);localStorage.setItem(KEY,j);ok=localStorage.getItem(KEY)===j}catch(e){}var el=$("sv");if(el){el.textContent=ok?"✓ 이 기기에 자동 저장됨":"⚠ 이 브라우저에서는 저장이 막혀 있어요. 백업을 꼭 해 주세요.";el.style.color=ok?"":"var(--danger)"}return ok}
+function p2(n){return(n<10?"0":"")+n}
+function fd(s){var a=s.split("-"),d=new Date(+a[0],+a[1]-1,+a[2]);return a[0]+". "+a[1]+". "+a[2]+".("+"일월화수목금토"[d.getDay()]+")"}
+function nm(n){var s=S.roster[n-1];if(s===undefined)return "(번호 "+n+")";var e=/^-/.test(s);s=s.replace(/^-\s*/,"");return(s||"전학")+(e?" (전학)":"")}
+function ex(i){return /^-/.test(S.roster[i]||"")}
+function opts(el,name,arr,def){el.innerHTML=arr.map(function(x,i){return '<label><input type="radio" name="'+name+'" value="'+x+'"'+(i===def?" checked":"")+">"+x+"</label>"}).join("")}
+function val(n){var e=document.querySelector('input[name="'+n+'"]:checked');return e?e.value:""}
+function drawStu(){var cur=$("stu").value;$("stu").innerHTML=S.roster.map(function(n,i){return ex(i)?"":'<option value="'+(i+1)+'">'+(i+1)+"번 "+esc(n)+"</option>"}).join("");if(cur)$("stu").value=cur;
+$("rl").innerHTML=S.roster.map(function(n,i){var e=ex(i);return '<button type="button" class="chip" data-i="'+i+'" style="'+(e?"opacity:.6;text-decoration:line-through":"")+'">'+(i+1)+"번 "+esc(n.replace(/^-\s*/,"")||"빈 번호")+(e?" · 복귀":" · 제외")+"</button>"}).join("")}
+function rows(){var m=$("mon").value;return S.records.filter(function(r){return r.d.slice(0,7)===m}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.n-b.n})}
+function sym(r){return SYM[r.k][CATS.indexOf(r.c)]}
+function draw(){
+$("rsum").textContent=S.roster.length?"("+S.roster.filter(function(s,i){return!ex(i)}).length+"명 · 눌러서 펼치기/접기)":"";var rs=rows();$("cnt").textContent="이 달 기록 "+rs.length+"건";
+$("tb").innerHTML=rs.length?rs.map(function(r){return"<tr><td><input type=\"checkbox\" class=\"sel\" data-sid=\""+r.id+"\"></td><td>"+fd(r.d)+"</td><td>"+r.n+"</td><td>"+esc(nm(r.n))+"</td><td>"+r.k+"</td><td>"+r.c+sym(r)+'</td><td>'+ptxt(r)+'</td><td class="r">'+esc(r.w)+'</td><td><button class="del" data-id="'+r.id+'">삭제</button></td></tr>'}).join(""):'<tr><td colspan="9" class="hint">이 달에 기록이 없습니다.</td></tr>';
+}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function copy(t,el){var ok=false;try{var ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();ok=document.execCommand("copy");document.body.removeChild(ta)}catch(e){}
+if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){el.textContent="복사했어요."},function(){el.textContent="복사가 막혔어요. 아래 상자에서 직접 선택해 복사해 주세요."});return}
+el.textContent=ok?"복사했어요.":"복사가 막혔어요. 아래 상자에서 직접 선택해 복사해 주세요."}
+function init(){
+load();var t=new Date();$("dt").value=t.getFullYear()+"-"+p2(t.getMonth()+1)+"-"+p2(t.getDate());$("mon").value=$("dt").value.slice(0,7);
+$("roster").value=S.roster.join("\n");
+try{localStorage.setItem(KEY+"_t","1");localStorage.removeItem(KEY+"_t");$("sv").textContent="✓ 이 기기에 자동 저장됩니다"}catch(e){$("sv").textContent="⚠ 이 브라우저에서는 저장이 막혀 있어요. 백업을 꼭 해 주세요.";$("sv").style.color="var(--danger)"}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+var rd=$("rd"),st=null;try{st=localStorage.getItem(KEY+"_ui")}catch(e){}
+rd.open=st===null?!S.roster.length:st==="1";rd.ontoggle=function(){try{localStorage.setItem(KEY+"_ui",rd.open?"1":"0")}catch(e){}};
+opts($("kinds"),"k",KINDS,0);opts($("cats"),"c",CATS,0);
+$("pers").innerHTML=PERIODS.map(function(p){return '<label><input type="checkbox" value="'+p+'">'+pn(p)+'</label>'}).join("");
+$("kinds").onchange=showPer;showPer();
+$("chips").innerHTML=WHY.map(function(w){return'<button type="button" class="chip">'+w+"</button>"}).join("");
+drawStu();draw()}
+$("rl").onclick=function(e){var b=e.target.closest("button");if(!b)return;var i=+b.getAttribute("data-i"),s=S.roster[i];S.roster[i]=/^-/.test(s)?s.replace(/^-\s*/,""):"-"+s;save();$("roster").value=S.roster.join("\n");drawStu();draw()};
+$("chips").onclick=function(e){if(e.target.className==="chip")$("why").value=e.target.textContent};
+$("saveRoster").onclick=function(){S.roster=$("roster").value.split("\n").map(function(s){return s.trim()}).filter(Boolean);save();drawStu();draw()};
+$("add").onclick=function(){var n=+$("stu").value,d=$("dt").value;if(!n||!d){$("m1").textContent="학생과 날짜를 확인해 주세요.";return}
+var ds=dates(d).filter(function(x){return!S.records.some(function(r){return r.n===n&&r.d===x&&r.k===val("k")})});if(!ds.length){$("m1").textContent="이미 같은 기록이 있어요.";return}
+ds.forEach(function(x,i){S.records.push({id:Date.now()+i+Math.random().toString(36).slice(2,6),n:n,d:x,k:val("k"),c:val("c"),w:$("why").value.trim(),p:periods()})});save();$("why").value="";[].forEach.call(document.querySelectorAll("#pers input"),function(x){x.checked=false});$("mon").value=d.slice(0,7);$("m1").textContent=ds.length>1?ds.length+"일치를 추가했어요(주말 제외).":"추가했어요.";$("dt2").value="";draw()};
+$("tb").onclick=function(e){var id=e.target.getAttribute("data-id");if(!id)return;if(e.target.dataset.sure!=="1"){e.target.dataset.sure="1";e.target.textContent="정말 삭제?";return}
+S.records=S.records.filter(function(r){return r.id!==id});save();draw()};
+$("cpAuto").onclick=function(){var m=$("mon").value.split("-");copy(JSON.stringify({v:1,y:+m[0],m:+m[1],items:rows().map(function(r){return{n:r.n,d:r.d,k:r.k,c:r.c,p:r.p||[],w:r.w}})}),$("m2"))};
+$("selall").onchange=function(){[].forEach.call(document.querySelectorAll(".sel"),function(x){x.checked=$("selall").checked})};
+$("delsel").onclick=function(){var b=this,ids=[].slice.call(document.querySelectorAll(".sel:checked")).map(function(x){return x.getAttribute("data-sid")});
+if(!ids.length){b.textContent="선택한 기록이 없어요";setTimeout(function(){b.textContent="선택한 기록 삭제"},1500);return}
+if(b.dataset.n!==String(ids.length)){b.dataset.n=String(ids.length);b.textContent="정말 "+ids.length+"건을 삭제할까요? 한 번 더 누르세요";return}
+S.records=S.records.filter(function(r){return ids.indexOf(r.id)<0});save();b.dataset.n="";b.textContent="선택한 기록 삭제";$("selall").checked=false;draw()};
+$("mon").onchange=draw;
+$("bk").onclick=function(){$("bkbox").value=JSON.stringify(S);copy($("bkbox").value,$("m3"))};
+$("rs").onclick=function(){try{var o=JSON.parse($("bkbox").value);if(!o.roster||!o.records)throw 0;S=o;save();$("roster").value=S.roster.join("\n");drawStu();draw();$("m3").textContent="복원했어요."}catch(e){$("m3").textContent="백업 글자를 확인해 주세요."}};
+init();
+</script>
+</body>
+</html>
